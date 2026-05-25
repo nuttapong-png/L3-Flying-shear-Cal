@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>L3 — Flying Shear Calculator</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: sans-serif; background: #f0f0f0; color: #1a1a1a; padding: 1rem; }
+  h1 { font-size: 18px; font-weight: 500; margin-bottom: 2px; }
+  .subtitle { font-size: 12px; color: #777; margin-bottom: 1.25rem; line-height: 1.6; }
+
+  .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin-bottom: 1.25rem; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 1.25rem; }
+  .grid-4 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 1.25rem; }
+
+  @media (min-width: 500px) {
+    .grid-4 { grid-template-columns: repeat(4, 1fr); }
+  }
+
+  .surface { background: #e4e4e4; border-radius: 10px; padding: 0.85rem; }
+  .card { background: #fff; border-radius: 12px; border: 0.5px solid #ccc; padding: 0.85rem 1rem; }
+  .card.ok { border: 2px solid #639922; }
+
+  label { font-size: 12px; color: #666; display: block; margin-bottom: 3px; }
+  .hint { font-size: 11px; color: #999; margin-top: 3px; }
+  .big { font-size: 20px; font-weight: 500; margin-top: 3px; }
+
+  input[type=range] { width: 100%; margin: 4px 0; accent-color: #555; }
+
+  .mat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
+  .mat-btn {
+    padding: 7px 4px; font-size: 13px; font-weight: 500;
+    border-radius: 8px; border: 0.5px solid #ccc;
+    background: #fff; color: #333; cursor: pointer;
+    text-align: center; line-height: 1.4; transition: all 0.15s;
+  }
+  .mat-btn small { font-size: 10px; font-weight: 400; display: block; color: #999; }
+  .mat-btn.active { border: 2px solid #378ADD; background: #E6F1FB; color: #185FA5; }
+  .mat-btn.active small { color: #378ADD; }
+  .mat-full { grid-column: span 2; }
+
+  .metric-label { font-size: 11px; color: #666; margin-bottom: 3px; text-align: center; }
+  .metric-val { font-size: 19px; font-weight: 500; text-align: center; }
+  .metric-unit { font-size: 11px; color: #999; text-align: center; margin-top: 1px; }
+
+  .gear-title-sm { font-size: 12px; color: #999; margin-bottom: 2px; }
+  .gear-title { font-size: 16px; font-weight: 500; margin-bottom: 5px; }
+  .gear-info { font-size: 12px; margin-bottom: 2px; }
+  .gear-limit { font-size: 12px; margin-bottom: 6px; color: #555; }
+
+  .bar-track { background: #e0e0e0; border-radius: 6px; height: 8px; margin-bottom: 5px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 6px; transition: width 0.2s, background 0.2s; }
+  .bar-pct { font-size: 11px; color: #999; margin-bottom: 7px; }
+
+  .badge { font-size: 13px; font-weight: 500; padding: 5px 10px; border-radius: 8px; display: inline-block; }
+  .badge-ok  { background: #EAF3DE; color: #3B6D11; }
+  .badge-err { background: #FCEBEB; color: #A32D2D; }
+
+  .rec { border-radius: 12px; border: 0.5px solid #ccc; padding: 0.85rem 1rem; background: #fff; font-size: 14px; line-height: 1.6; }
+  .rec.ok  { border-color: #639922; background: #EAF3DE; }
+  .rec.warn { border-color: #BA7517; background: #FAEEDA; }
+  .rec.err  { border-color: #A32D2D; background: #FCEBEB; }
+
+  .range-labels { display: flex; justify-content: space-between; font-size: 10px; color: #aaa; margin-top: 1px; }
+
+  .slider-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 3px; }
+  .slider-row label { margin: 0; }
+  .slider-row .big { font-size: 18px; margin: 0; }
+</style>
+</head>
+<body>
+
+<h1>L3 — Flying Shear</h1>
+<p class="subtitle">OGS FF Shear &nbsp;·&nbsp; 150 kW &nbsp;·&nbsp; LOW 1:11.99 / HIGH 1:7.93</p>
+
+<div class="grid-3">
+  <div class="surface">
+    <label>ความหนา (mm)</label>
+    <input type="range" id="thickness" min="1.6" max="6.0" step="0.1" value="2.5" oninput="calc()">
+    <p class="big" id="tv">2.5 mm</p>
+  </div>
+  <div class="surface">
+    <label>ความกว้าง (mm)</label>
+    <input type="range" id="width" min="500" max="1600" step="10" value="1219" oninput="calc()">
+    <p class="big" id="wv">1,219 mm</p>
+  </div>
+  <div class="surface" style="grid-column: 1 / -1;">
+    <label>ชนิดเหล็ก</label>
+    <div class="mat-grid">
+      <button class="mat-btn active" onclick="setMat('GI',this)">GI<small>สังกะสี</small></button>
+      <button class="mat-btn" onclick="setMat('CR',this)">CR<small>Cold roll</small></button>
+      <button class="mat-btn" onclick="setMat('HR',this)">HR<small>Hot roll</small></button>
+      <button class="mat-btn" onclick="setMat('EG',this)">EG<small>Electro galv.</small></button>
+      <button class="mat-btn mat-full" onclick="setMat('SS400',this)">SS400<small>Structural steel</small></button>
+    </div>
+    <p class="hint" id="mat-desc">Shear stress: 280 N/mm²</p>
+  </div>
+</div>
+
+<div class="grid-2">
+  <div class="surface">
+    <div class="slider-row">
+      <label>Safety Factor</label>
+      <span class="big" id="sfv">1.20</span>
+    </div>
+    <p class="hint" style="margin-bottom:4px;">เผื่อความเสื่อมใบมีด</p>
+    <input type="range" id="sf" min="1.0" max="1.5" step="0.05" value="1.2" oninput="calc()">
+    <div class="range-labels"><span>1.0 คมใหม่</span><span>1.5 สึกมาก</span></div>
+  </div>
+  <div class="surface">
+    <div class="slider-row">
+      <label>เกณฑ์เปลี่ยนเกียร์</label>
+      <span class="big" id="thrv">80%</span>
+    </div>
+    <p class="hint" style="margin-bottom:4px;">% ของแรงสูงสุดแต่ละเกียร์</p>
+    <input type="range" id="threshold" min="60" max="100" step="5" value="80" oninput="calc()">
+    <div class="range-labels"><span>60% เผื่อมาก</span><span>100% เต็มแรง</span></div>
+  </div>
+</div>
+
+<div class="grid-4">
+  <div class="surface">
+    <p class="metric-label">แรงตัดทางทฤษฎี</p>
+    <p class="metric-val" id="fraw">—</p>
+    <p class="metric-unit">ตัน</p>
+  </div>
+  <div class="surface">
+    <p class="metric-label">แรง + Safety</p>
+    <p class="metric-val" id="fsf">—</p>
+    <p class="metric-unit">ตัน</p>
+  </div>
+  <div class="surface">
+    <p class="metric-label">กำลังที่ใช้</p>
+    <p class="metric-val" id="pkw">—</p>
+    <p class="metric-unit">kW</p>
+  </div>
+  <div class="surface">
+    <p class="metric-label">% มอเตอร์</p>
+    <p class="metric-val" id="mpct">—</p>
+    <p class="metric-unit">จาก 150 kW</p>
+  </div>
+</div>
+
+<div class="grid-2">
+  <div class="card" id="low-card">
+    <p class="gear-title-sm">LOW gear (1:11.99)</p>
+    <p class="gear-title">ช้า / แรงมาก</p>
+    <p class="gear-info">ความเร็ว: <strong>40 m/min</strong></p>
+    <p class="gear-info">แรงสูงสุด: <strong>~411 ตัน</strong></p>
+    <p class="gear-limit" id="low-lim">เกณฑ์: — ตัน</p>
+    <div class="bar-track"><div class="bar-fill" id="low-bar" style="width:0%;"></div></div>
+    <p class="bar-pct" id="low-pct">0%</p>
+    <span class="badge" id="low-badge">—</span>
+  </div>
+  <div class="card" id="high-card">
+    <p class="gear-title-sm">HIGH gear (1:7.93)</p>
+    <p class="gear-title">เร็ว / แรงน้อย</p>
+    <p class="gear-info">ความเร็ว: <strong>60 m/min</strong></p>
+    <p class="gear-info">แรงสูงสุด: <strong>~272 ตัน</strong></p>
+    <p class="gear-limit" id="high-lim">เกณฑ์: — ตัน</p>
+    <div class="bar-track"><div class="bar-fill" id="high-bar" style="width:0%;"></div></div>
+    <p class="bar-pct" id="high-pct">0%</p>
+    <span class="badge" id="high-badge">—</span>
+  </div>
+</div>
+
+<div class="rec" id="rec">—</div>
+
+<script>
+const MATS = {
+  GI:    { tau: 280, desc: 'Shear stress: 280 N/mm²' },
+  CR:    { tau: 350, desc: 'Shear stress: 350 N/mm²' },
+  HR:    { tau: 230, desc: 'Shear stress: 230 N/mm²' },
+  EG:    { tau: 270, desc: 'Shear stress: 270 N/mm²' },
+  SS400: { tau: 295, desc: 'Shear stress: 295 N/mm²' },
+};
+let tau = 280;
+
+function setMat(type, btn) {
+  tau = MATS[type].tau;
+  document.getElementById('mat-desc').textContent = MATS[type].desc;
+  document.querySelectorAll('.mat-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  calc();
+}
+
+function barColor(pct) {
+  if (pct < 70) return '#639922';
+  if (pct < 90) return '#BA7517';
+  return '#A32D2D';
+}
+
+function calc() {
+  const t   = parseFloat(document.getElementById('thickness').value);
+  const w   = parseFloat(document.getElementById('width').value);
+  const sf  = parseFloat(document.getElementById('sf').value);
+  const thr = parseFloat(document.getElementById('threshold').value) / 100;
+
+  document.getElementById('tv').textContent   = t.toFixed(1) + ' mm';
+  document.getElementById('wv').textContent   = w.toLocaleString() + ' mm';
+  document.getElementById('sfv').textContent  = sf.toFixed(2);
+  document.getElementById('thrv').textContent = Math.round(thr * 100) + '%';
+
+  const F_raw = (t * w * tau) / 9810;
+  const F_sf  = F_raw * sf;
+  const P     = (F_sf * 9.81 * 40) / 1000;
+  const mpct  = (P / 150 * 100);
+
+  document.getElementById('fraw').textContent = F_raw.toFixed(1);
+  document.getElementById('fsf').textContent  = F_sf.toFixed(1);
+  document.getElementById('pkw').textContent  = P.toFixed(1);
+  document.getElementById('mpct').textContent = mpct.toFixed(0) + '%';
+
+  const ll = 411 * thr;
+  const hl = 272 * thr;
+
+  document.getElementById('low-lim').textContent  = 'เกณฑ์: ' + ll.toFixed(0) + ' ตัน';
+  document.getElementById('high-lim').textContent = 'เกณฑ์: ' + hl.toFixed(0) + ' ตัน';
+
+  const lp = (F_sf / ll) * 100;
+  const hp = (F_sf / hl) * 100;
+
+  document.getElementById('low-bar').style.width      = Math.min(lp, 100) + '%';
+  document.getElementById('low-bar').style.background  = barColor(lp);
+  document.getElementById('high-bar').style.width     = Math.min(hp, 100) + '%';
+  document.getElementById('high-bar').style.background = barColor(hp);
+
+  document.getElementById('low-pct').textContent  = lp.toFixed(0) + '% ของเกณฑ์';
+  document.getElementById('high-pct').textContent = hp.toFixed(0) + '% ของเกณฑ์';
+
+  const lowOk  = F_sf <= ll;
+  const highOk = F_sf <= hl;
+
+  const lb = document.getElementById('low-badge');
+  const hb = document.getElementById('high-badge');
+
+  lb.textContent = lowOk  ? '✓ ใช้ได้' : '✗ เกินเกณฑ์';
+  lb.className   = 'badge ' + (lowOk  ? 'badge-ok' : 'badge-err');
+  document.getElementById('low-card').className  = 'card ' + (lowOk  ? 'ok' : '');
+
+  hb.textContent = highOk ? '✓ ใช้ได้' : '✗ เกินเกณฑ์';
+  hb.className   = 'badge ' + (highOk ? 'badge-ok' : 'badge-err');
+  document.getElementById('high-card').className = 'card ' + (highOk ? 'ok' : '');
+
+  const rec = document.getElementById('rec');
+  if (!lowOk && !highOk) {
+    rec.className = 'rec err';
+    rec.innerHTML = '<strong>⚠ เกินขีดจำกัดทั้งสองเกียร์</strong> — ไม่ควรตัดเหล็กแบบนี้ อาจทำให้เครื่องและใบมีดเสียหาย';
+  } else if (highOk) {
+    rec.className = 'rec ok';
+    rec.innerHTML = '<strong>แนะนำ HIGH gear</strong> — แรงตัดอยู่ในเกณฑ์ ใช้ HIGH gear ที่ 60 m/min ได้เลย ประหยัดเวลากว่า';
+  } else {
+    rec.className = 'rec warn';
+    rec.innerHTML = '<strong>ใช้ LOW gear เท่านั้น</strong> — แรงตัดเกินเกณฑ์ HIGH gear ให้ใช้ LOW gear ที่ 40 m/min';
+  }
+}
+
+calc();
+</script>
+</body>
+</html>
